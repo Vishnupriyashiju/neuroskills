@@ -1,29 +1,35 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-
+from django.shortcuts import render, redirect
+from django.contrib.auth import authenticate, login
+from django.contrib.auth.decorators import login_required
 from .models import Lesson
-from .serializers import LessonSerializer
 
 
-class LessonListAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+def login_page(request):
+    if request.method == "POST":
+        user = authenticate(
+            request,
+            username=request.POST.get("username"),
+            password=request.POST.get("password")
+        )
 
-    def get(self, request):
-        lessons = Lesson.objects.all()
-        serializer = LessonSerializer(lessons, many=True)
-        return Response(serializer.data)
+        if user is not None:
+            login(request, user)
+            return redirect("lesson-upload-page")
+        else:
+            return render(request, "lessons/login.html", {
+                "error": "Invalid username or password"
+            })
+
+    return render(request, "lessons/login.html")
 
 
-class LessonUploadAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+@login_required
+def upload_page(request):
+    if request.method == "POST":
+        Lesson.objects.create(
+            title=request.POST.get("title"),
+            uploaded_by=request.user,
+            status="PENDING"
+        )
 
-    def post(self, request):
-        serializer = LessonSerializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save(
-                uploaded_by=request.user,
-                status='PENDING'
-            )
-            return Response(serializer.data, status=201)
-        return Response(serializer.errors, status=400)
+    return render(request, "lessons/upload.html")
